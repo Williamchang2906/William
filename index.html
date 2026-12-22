@@ -1,0 +1,111 @@
+<!doctype html><html lang="id"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Bandara Live</title>
+<meta name="claude:search" content="Game bandara untuk TikTok LIVE. Penonton naik pesawat lewat komentar, dan gift mawar memindahkan penumpang ke kelas bisnis.">
+<style>
+html,body{margin:0;height:100%;background:#0b1020;font-family:system-ui,sans-serif;color:#fff}
+#g{position:relative;height:100%;max-width:56.25vh;margin:auto;overflow:hidden;background:#d9dde6}
+#g>div{position:absolute;left:0;right:0}
+#board{top:0;height:13%;background:#111a33;text-align:center;padding-top:env(safe-area-inset-top)}
+#dest{font:800 3.6vh monospace;color:#ffd54a;letter-spacing:3px}
+small{font-size:1.5vh}
+#sky{top:13%;height:25%;background:repeating-linear-gradient(90deg,transparent 0 19%,#34406b 19% 20%),linear-gradient(#4b63b8,#f3a683 75%,#59606d 75%)}
+#plane{position:absolute;left:12%;bottom:10%;width:70%;height:30%;background:#fff;border-radius:20% 50% 50% 30%;transition:transform 5s ease-in;color:#1b4fa0;font:700 2vh system-ui;text-align:center;line-height:3vh}
+#plane:before{content:"";position:absolute;left:0;bottom:80%;width:16%;height:110%;background:#e53950;clip-path:polygon(0 0,55% 0,100% 100%,0 100%)}
+#plane:after{content:"";position:absolute;left:8%;right:14%;bottom:18%;height:22%;background:repeating-linear-gradient(90deg,#4a6fa5 0 6px,transparent 6px 14px)}
+#plane.go{transform:translate(90%,-18vh) rotate(-14deg)}
+.zone{text-align:center;font-weight:800;font-size:2vh;padding-top:4px}
+#bz{top:38%;height:21%;background:#6b4a12;color:#ffe08a}
+#ek{top:59%;height:41%;background:#2c5c9e}
+.p{position:absolute;width:11%;text-align:center;transform:translate(-50%,-50%);transition:left 2s,top 2s;z-index:2}
+.p img,.p b.f{display:block;width:100%;aspect-ratio:1;border-radius:50%;border:2px solid #fff;object-fit:cover;background:#8a63d2;line-height:2;box-sizing:border-box}
+.p i{display:block;width:80%;height:3.5vh;margin:-3px auto 0;background:#e8505b;border-radius:45% 45% 15% 15%}
+.p.vip i{background:#111;border-top:3px solid #ffd54a}
+.p span{display:block;font:600 1.1vh system-ui;background:#000a;border-radius:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#g>#warn,#g>#msg{left:5%;right:5%;border-radius:14px;padding:1vh;text-align:center;font-weight:700;font-size:1.8vh;z-index:5;display:none}
+#warn{top:30%;background:#c62828}
+#msg{top:15%;background:#fff;color:#111}
+#g>#how{top:auto;bottom:11%;left:4%;right:4%;background:#000c;border-radius:12px;padding:1vh;text-align:center;font-size:1.7vh;z-index:4}
+#g>#demo{top:auto;bottom:2%;display:none;text-align:center;z-index:6}
+button{padding:8px;border:0;border-radius:8px;margin:2px;font-weight:700}
+</style></head><body><div id="g">
+<div id="board"><small>✈ KEBERANGKATAN · GATE A9 · <span id="fl">GA 101</span></small><div id="dest">MAU KE MANA?</div><small><span id="count"></span> · <span id="st">MODE DEMO</span></small></div>
+<div id="sky"><div id="plane">LIVE AIR</div></div>
+<div id="bz" class="zone">★ KELAS BISNIS ★</div><div id="ek" class="zone">KELAS EKONOMI</div>
+<div id="msg"></div><div id="warn"></div>
+<div id="how">💬 Ketik <b>ikut ke (tujuan)</b> untuk naik pesawat<br>🌹 Kirim <b>Mawar</b> untuk pindah ke Kelas Bisnis<br>🚫 Dilarang spam komentar</div>
+<div id="demo"><button id="d1">+ Penumpang</button><button id="d2">🌹 Mawar</button><button id="d3">Tes spam</button></div>
+</div><script>
+const $=id=>document.getElementById(id),MAX={ek:30,bz:8};
+let pax=new Map(),vip=new Set(),log={},flight=101,left=null,flying=false,queue=[];
+function toast(el,t){const e=$(el);e.textContent=t;e.style.display='block';clearTimeout(e.t);e.t=setTimeout(()=>e.style.display='none',5000)}
+const count=c=>[...pax.values()].filter(p=>p.c===c).length;
+function place(p,c){
+  const used=new Set([...pax.values()].filter(x=>x!==p&&x.c===c).map(x=>x.s));
+  let s=0;while(used.has(s))s++;p.c=c;p.s=s;
+  const cols=c==='bz'?4:6,row=Math.floor(s/cols);
+  p.el.style.left=(100/cols)*(s%cols+.5)+'%';
+  p.el.style.top=(c==='bz'?46+row*8:65+row*6)+'%';
+  p.el.classList.toggle('vip',c==='bz');
+}
+function board(u,dest){
+  if(flying){queue.push([u,dest]);return}
+  let p=pax.get(u.id);
+  if(p){p.dest=dest}else{
+    const c=vip.has(u.id)&&count('bz')<MAX.bz?'bz':'ek';
+    if(count(c)>=MAX[c])return toast('msg','Kursi penuh, tunggu penerbangan berikutnya ya!');
+    const el=document.createElement('div');el.className='p';el.style.left='50%';el.style.top='104%';
+    const face=()=>{const f=document.createElement('b');f.className='f';f.textContent=[...u.name][0];return f};
+    let h=face();
+    if(u.pic){h=new Image();h.referrerPolicy='no-referrer';h.onerror=()=>h.replaceWith(face());h.src=u.pic}
+    const tag=document.createElement('span');el.append(h,document.createElement('i'),tag);$('g').append(el);
+    p={u,el,tag,dest};pax.set(u.id,p);el.offsetWidth;place(p,c);
+    if(left===null)left=90;
+  }
+  p.tag.textContent=u.name+' → '+p.dest;
+  toast('msg',u.name+' naik pesawat ke '+dest+'!');show();
+}
+function rose(u){
+  vip.add(u.id);const p=pax.get(u.id);
+  if(p&&p.c!=='bz'&&count('bz')<MAX.bz&&!flying)place(p,'bz');
+  toast('msg','🌹 Terima kasih '+u.name+'! Kamu penumpang Bisnis'+(p?'':', ketik ikut ke (tujuan)'));show();
+}
+function chat(u,text){
+  const now=Date.now(),h=(log[u.id]||[]).filter(x=>now-x.t<15000);
+  h.push({t:now,m:text.toLowerCase().trim()});log[u.id]=h;
+  if(h.length>=5||h.filter(x=>x.m===h[h.length-1].m).length>=3)
+    return toast('warn','⚠️ '+u.name+', mohon jangan spam ya. Cukup komentar satu kali 🙏');
+  const m=text.match(/^\s*ikut\s+ke\s+(.+)/i);
+  if(m)board(u,m[1].trim().slice(0,18).toUpperCase());
+}
+function show(){
+  const n={};pax.forEach(p=>n[p.dest]=(n[p.dest]||0)+1);
+  const top=Object.keys(n).sort((a,b)=>n[b]-n[a])[0];
+  $('dest').textContent=top||'MAU KE MANA?';
+  $('count').textContent=pax.size+'/38 penumpang'+(left>0?' · berangkat '+left+' dtk':'');
+}
+setInterval(()=>{
+  if(left===null||flying)return;
+  if(--left<=0||pax.size>=38){
+    flying=true;left=0;$('plane').className='go';toast('msg','🛫 Pesawat lepas landas. Selamat jalan!');
+    pax.forEach(p=>{p.el.style.left='45%';p.el.style.top='32%'});
+    setTimeout(()=>pax.forEach(p=>p.el.remove()),2200);
+    setTimeout(()=>{pax.clear();$('plane').style.transition='none';$('plane').className='';$('plane').offsetWidth;$('plane').style.transition='';
+      flying=false;left=null;$('fl').textContent='GA '+ ++flight;show();queue.splice(0).forEach(a=>board(...a))},6000);
+  }
+  show();
+},1000);
+let n=0,live=false;
+const fake=()=>({id:'u'+ ++n,name:'Penonton'+n,pic:''});
+$('d1').onclick=()=>chat(fake(),'ikut ke '+['Bali','Tokyo','Mekkah','Paris'][n%4]);
+$('d2').onclick=()=>{const p=[...pax.values()].find(p=>p.c==='ek');rose(p?p.u:fake())};
+$('d3').onclick=()=>{const u=fake();for(let i=0;i<3;i++)chat(u,'halo')};
+const es=new EventSource('events');
+es.onmessage=e=>{live=true;$('demo').style.display='none';const d=JSON.parse(e.data);
+  if(d.type==='status')$('st').textContent=d.text;
+  if(d.type==='chat')chat(d,d.text);
+  if(d.type==='rose')rose(d)};
+es.onerror=()=>{if(!live)$('demo').style.display='block'};
+if(location.protocol!=='http:'&&location.protocol!=='https:'||/claude/.test(location.hostname))$('demo').style.display='block';
+show();
+</script></body></html>
